@@ -328,6 +328,8 @@ class Component extends DCLogic {
     this._fsChange = () => {
       const fs = !!document.fullscreenElement;
       document.documentElement.style.cursor = fs ? 'none' : '';
+      const ds = document.querySelector('deck-stage');
+      if (ds) { if (fs || window.top === window) ds.setAttribute('no-rail', ''); else ds.removeAttribute('no-rail'); window.dispatchEvent(new Event('resize')); }
       this.setState({ fs, fsBtn: !fs });
     };
     this._move = () => {
