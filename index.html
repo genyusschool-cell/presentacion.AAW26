@@ -313,10 +313,11 @@ a:hover{color:#ffffff}
 </section>
 
 </x-import>
+<button onClick="{{ toggleFs }}" data-omelette-chrome="" style="position:fixed; top:20px; right:20px; z-index:2147483647; display:flex; align-items:center; gap:10px; font-family:'Nobel Uno',sans-serif; font-size:15px; font-weight:800; background:#ffd800; color:#1d1068; border:none; border-radius:999px; padding:12px 22px; cursor:pointer; box-shadow:0 6px 20px rgba(13,7,56,0.35); opacity:{{ fsBtnOpacity }}; pointer-events:{{ fsBtnEvents }}; transition:opacity 300ms ease;"><svg viewBox="0 0 24 24" style="width:18px; height:18px; display:block;" fill="none" stroke="#1d1068" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg>{{ fsLabel }}</button>
 </x-dc>
 <script type="text/x-dc" data-dc-script>
 class Component extends DCLogic {
-  state = { left: 60000, running: false, round: 1, ringing: false };
+  state = { left: 60000, running: false, round: 1, ringing: false, fs: false, fsBtn: true };
   componentDidMount() {
     this._key = (e) => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
@@ -324,8 +325,23 @@ class Component extends DCLogic {
       if (e.key === 'r' || e.key === 'R') this.reset();
     };
     window.addEventListener('keydown', this._key);
+    this._fsChange = () => {
+      const fs = !!document.fullscreenElement;
+      document.documentElement.style.cursor = fs ? 'none' : '';
+      this.setState({ fs, fsBtn: !fs });
+    };
+    this._move = () => {
+      if (!this.state.fs) return;
+      document.documentElement.style.cursor = '';
+      this.setState({ fsBtn: true });
+      clearTimeout(this._mvT);
+      this._mvT = setTimeout(() => { if (this.state.fs) { document.documentElement.style.cursor = 'none'; this.setState({ fsBtn: false }); } }, 2000);
+    };
+    if (window.top === window) { const ds = document.querySelector('deck-stage'); if (ds) ds.setAttribute('no-rail', ''); else customElements.whenDefined('deck-stage').then(() => { const d = document.querySelector('deck-stage'); d && d.setAttribute('no-rail', ''); }); }
+    document.addEventListener('fullscreenchange', this._fsChange);
+    window.addEventListener('mousemove', this._move);
   }
-  componentWillUnmount() { window.removeEventListener('keydown', this._key); clearInterval(this._iv); }
+  componentWillUnmount() { window.removeEventListener('keydown', this._key); clearInterval(this._iv); document.removeEventListener('fullscreenchange', this._fsChange); window.removeEventListener('mousemove', this._move); clearTimeout(this._mvT); }
   toggle() {
     if (this.state.running) { clearInterval(this._iv); this.setState({ running: false }); return; }
     this.audio();
@@ -361,6 +377,10 @@ class Component extends DCLogic {
     const timerText = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
     const last10 = running && sec <= 10;
     return {
+      fsLabel: this.state.fs ? 'Salir de pantalla completa' : 'Pantalla completa',
+      fsBtnOpacity: this.state.fs && !this.state.fsBtn ? 0 : 1,
+      fsBtnEvents: this.state.fs && !this.state.fsBtn ? 'none' : 'auto',
+      toggleFs: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); },
       timerText, round,
       timerColor: ringing || last10 ? '#ffd800' : '#ffffff',
       timerBg: ringing ? '#e94b4c' : 'transparent',
